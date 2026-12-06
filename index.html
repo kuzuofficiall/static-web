@@ -565,7 +565,7 @@
     .love-finale-inner {
       position: relative;
       text-align: center;
-      max-width: min(34rem, 100%);
+      max-width: min(36rem, 100%);
       transform: scale(0.72) translateY(18px);
       filter: blur(8px);
       opacity: 0;
@@ -578,6 +578,16 @@
       transform: scale(1) translateY(0);
       filter: blur(0);
       opacity: 1;
+    }
+    .love-finale.is-on .love-finale-inner.is-swap {
+      opacity: 0;
+      filter: blur(8px);
+      transform: scale(0.97) translateY(10px);
+      transition-delay: 0s;
+      transition-duration: 0.32s;
+    }
+    .love-finale.is-poem .love-finale-inner {
+      max-width: min(38rem, 100%);
     }
     .love-finale-kicker {
       font-family: 'Playfair Display', Georgia, serif;
@@ -629,6 +639,28 @@
     }
     .love-finale.is-on .love-finale-hint {
       opacity: 1;
+    }
+    .love-finale.is-advanced .love-finale-hint {
+      transition-delay: 0.45s;
+    }
+    .love-finale.is-poem {
+      background:
+        radial-gradient(ellipse at 50% 38%, #2A4A38 0%, #14281E 46%, #0C1812 78%);
+    }
+    .love-finale-poem {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(1.12rem, 4.4vw, 1.55rem);
+      font-weight: 500;
+      line-height: 1.55;
+      color: rgba(251, 249, 245, 0.94);
+      text-shadow: 0 0 28px rgba(197,160,89,0.28);
+    }
+    .love-finale-poem p + p {
+      margin-top: 1.05rem;
+    }
+    .love-finale-poem em {
+      font-style: italic;
+      color: #E8D5A3;
     }
     .love-finale-burst {
       position: absolute;
@@ -958,13 +990,15 @@
   <!-- Final aşk patlaması -->
   <div id="love-finale" class="love-finale" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="love-finale-line">
     <div class="love-finale-burst" aria-hidden="true"></div>
-    <div class="love-finale-inner">
-      <p class="love-finale-kicker">
-        <span>tombiğim</span><span class="dot">·</span><span>güzeller güzelim</span><span class="dot">·</span><span>rıhemîn</span>
-      </p>
-      <h2 id="love-finale-line" class="love-finale-line">Seni çok<br /><em>seviyorum</em></h2>
-      <p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>
-      <p class="love-finale-hint">Dokunarak kapat</p>
+    <div class="love-finale-inner" id="love-finale-inner">
+      <div id="love-finale-body">
+        <p class="love-finale-kicker">
+          <span>tombiğim</span><span class="dot">·</span><span>güzeller güzelim</span><span class="dot">·</span><span>rıhemîn</span>
+        </p>
+        <h2 id="love-finale-line" class="love-finale-line">Seni çok<br /><em>seviyorum</em></h2>
+        <p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>
+      </div>
+      <p class="love-finale-hint" id="love-finale-hint">Dokun, devam et</p>
     </div>
   </div>
 
@@ -2004,6 +2038,8 @@ Abdullah
       let w = 0, h = 0, dpr = 1;
       let running = false;
       let finaleShown = false;
+      let finaleSlide = 0;
+      let finaleTapLock = 0;
       let raf = 0;
       let bloomRaf = 0;
       let t0 = 0;
@@ -2187,9 +2223,82 @@ Abdullah
         bloomRaf = requestAnimationFrame(tick);
       }
 
+      const loveBody = document.getElementById('love-finale-body');
+      const loveHint = document.getElementById('love-finale-hint');
+      const loveInner = document.getElementById('love-finale-inner');
+      const LOVE_SLIDES = [
+        {
+          poem: false,
+          hint: 'Dokun, devam et',
+          html:
+            '<p class="love-finale-kicker">' +
+              '<span>tombiğim</span><span class="dot">·</span><span>güzeller güzelim</span><span class="dot">·</span><span>rıhemîn</span>' +
+            '</p>' +
+            '<h2 id="love-finale-line" class="love-finale-line">Seni çok<br /><em>seviyorum</em></h2>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+        {
+          poem: true,
+          hint: 'Dokun, devam et',
+          html:
+            '<div class="love-finale-poem" id="love-finale-line">' +
+              '<p>Saat biri on geçiyor, zaman kendi kabuğuna çekildi,<br />Dünyanın bütün renkleri sustu, bir tek senin üç rengin ayakta.<br />Akdeniz’den çalınmış bir yeşil, sabaha karşı bir beyazlık,<br />ve omuzlarına dökülen sarı bir nehir...</p>' +
+            '</div>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+        {
+          poem: true,
+          hint: 'Dokun, devam et',
+          html:
+            '<div class="love-finale-poem" id="love-finale-line">' +
+              '<p>Sen öyle bir mükemmelsin ki sevgilim,<br />Senden şüphe etmek, yerçekimini inkar etmek gibi bir delilik.<br />Bana öyle kırgın bakma, güvensizlik bizim semtimize uğramaz.<br />Ben senin o berrak alnında kendi kaderimi okuyorum,<br />Sana inanmak, yeryüzünün en kolay, en güzel ibadeti.</p>' +
+            '</div>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+        {
+          poem: true,
+          hint: 'Dokun, devam et',
+          html:
+            '<div class="love-finale-poem" id="love-finale-line">' +
+              '<p>İçimde sana dair tek bir gölge yok,<br />Sadece gözlerinin yeşilinde kaybolmuş devasa bir huzur var.</p>' +
+            '</div>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+        {
+          poem: true,
+          hint: 'Dokun, devam et',
+          html:
+            '<div class="love-finale-poem" id="love-finale-line">' +
+              '<p>Gece sen olsaydın, yemin ederim hiç uyanmazdım bu uykudan.<br />Sarı saçlarının serinliğinde, beyaz teninin o emniyetli coğrafyasında,<br />Dünyanın en korunaklı, en hakiki uykusuna dalardım.</p>' +
+            '</div>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+        {
+          poem: true,
+          hint: 'Dokunarak kapat',
+          html:
+            '<div class="love-finale-poem" id="love-finale-line">' +
+              '<p><em>Uyu şimdi ey mısraları dize getiren kadın,</em><br />Bu gece kalbim, senin varlığının önünde saygıyla eğiliyor.</p>' +
+            '</div>' +
+            '<p class="love-finale-sub">— Abdullah · 24 Kasım 2026</p>',
+        },
+      ];
+
+      function renderLoveSlide(index) {
+        const slide = LOVE_SLIDES[index];
+        if (!slide || !loveBody) return;
+        finaleSlide = index;
+        loveBody.innerHTML = slide.html;
+        if (loveHint) loveHint.textContent = slide.hint;
+        loveFinale?.classList.toggle('is-poem', slide.poem);
+        loveFinale?.classList.toggle('is-advanced', index > 0);
+        if (loveInner) loveInner.scrollTop = 0;
+      }
+
       function showLoveFinale() {
         if (finaleShown || !loveFinale) return;
         finaleShown = true;
+        renderLoveSlide(0);
         if (typeof flash === 'function') flash();
         if (typeof burstConfetti === 'function') {
           burstConfetti({ hearts: true });
@@ -2202,9 +2311,24 @@ Abdullah
 
       function hideLoveFinale() {
         if (!loveFinale?.classList.contains('is-on')) return;
-        loveFinale.classList.remove('is-on');
+        loveFinale.classList.remove('is-on', 'is-poem', 'is-advanced');
         loveFinale.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
+        finaleShown = false;
+        finaleSlide = 0;
+      }
+
+      function advanceLoveFinale() {
+        if (!loveFinale?.classList.contains('is-on') || !loveInner) return;
+        if (finaleSlide >= LOVE_SLIDES.length - 1) {
+          hideLoveFinale();
+          return;
+        }
+        loveInner.classList.add('is-swap');
+        window.setTimeout(() => {
+          renderLoveSlide(finaleSlide + 1);
+          loveInner.classList.remove('is-swap');
+        }, 280);
       }
 
       function draw(now) {
@@ -2462,11 +2586,15 @@ Abdullah
         addHeart(e);
       }, { passive: false });
 
-      loveFinale?.addEventListener('click', hideLoveFinale);
-      loveFinale?.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        hideLoveFinale();
-      }, { passive: false });
+      function onLoveFinaleTap(e) {
+        if (e.type === 'touchend') e.preventDefault();
+        const nowTap = performance.now();
+        if (nowTap - finaleTapLock < 420) return;
+        finaleTapLock = nowTap;
+        advanceLoveFinale();
+      }
+      loveFinale?.addEventListener('click', onLoveFinaleTap);
+      loveFinale?.addEventListener('touchend', onLoveFinaleTap, { passive: false });
       addEventListener('keydown', (e) => {
         if (e.key === 'Escape') hideLoveFinale();
       });
